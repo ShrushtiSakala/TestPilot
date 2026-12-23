@@ -1,10 +1,18 @@
 import { useState } from 'react';
 import './App.css';
 
+interface TestCase {
+  id: string;
+  title: string;
+  type: 'positive' | 'negative' | 'boundary';
+  steps: string[];
+  expectedResult: string;
+}
+
 interface GenerateResponse {
   requirement: string;
   message: string;
-  generatedTestCases: string;
+  generatedTestCases: TestCase[];
 }
 
 function App() {
@@ -88,7 +96,28 @@ function App() {
 
     <h3>Generated Test Cases</h3>
 
-<pre>{result.generatedTestCases}</pre>
+{result.generatedTestCases.map((testCase, index) => (
+  <article key={`${testCase.id}-${index}`}>
+
+    <h3>{testCase.id} - {testCase.title}</h3>
+
+    <p>Type: {testCase.type}</p>
+
+    <h4>Steps</h4>
+
+    <ol>
+      {testCase.steps.map((step, index) => (
+        <li key={index}>{step}</li>
+      ))}
+    </ol>
+
+    <p>
+      <strong>Expected Result:</strong>
+      {' '}{testCase.expectedResult}
+    </p>
+
+  </article>
+))}
   </section>
   
 )

@@ -1,17 +1,25 @@
+import { z } from 'zod';
+import { TestCaseResponseSchema } from '../types/testCase.js';
+import type { TestCase } from '../types/testCase.js';
+
 export const generateTestCases = async (
   requirement: string
-): Promise<string> => {
+): Promise<TestCase[]> => {
 
   const prompt = `
-    Act as a software QA engineer.
+  You are a software QA engineer.
 
-    Generate 2 test cases for the following requirement:
+  Generate exactly 2 test cases for the requirement:
+  ${requirement}
 
-    ${requirement}
+  Rules:
+  - First test case must be positive.
+  - Second test case must be negative.
+  - Use IDs TC-001 and TC-002.
+  - Include clear steps and expected results.
+  - Return only JSON matching the provided schema.
+`;
 
-    Include positive, negative and boundary scenarios.
-    Provide a title and expected result for each test case.
-  `;
 console.log('Sending request to Ollama...');
 
   const response = await fetch(
@@ -22,10 +30,14 @@ console.log('Sending request to Ollama...');
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'qwen2.5:3b',
-        prompt,
-        stream: false,
-      }),
+  model: 'qwen2.5:3b',
+  prompt,
+  stream: false,
+  format: z.toJSONSchema(TestCaseResponseSchema),
+  options: {
+    temperature: 0
+  }
+}),
     }
   );
 
@@ -34,11 +46,22 @@ console.log('Sending request to Ollama...');
     throw new Error('Ollama request failed');
   }
 
-  const data = await response.json();
+ const data = await response.json();
 
-  if (typeof data.response !== 'string') {
-    throw new Error('Invalid Ollama response');
-  }
+if (typeof data?.response !== 'string') {
+  throw new Error('Invalid Ollama response');
+}
 
-  return data.response;
+const parsedData: unknown = JSON.parse(data.response);
+
+const validation =
+  TestCaseResponseSchema.safeParse(parsedData);
+
+if (!validation.success) {
+  console.error(validation.error.issues);
+
+  throw new Error('AI response validation failed');
+}
+
+return validation.data.testCases; 
 };
